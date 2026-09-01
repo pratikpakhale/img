@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import * as Comlink from "comlink";
 import * as ort from "onnxruntime-web/wasm";
+import { decodeImage } from "./decode";
 
 /**
  * Background removal, on this device. The model and the runtime are both
@@ -92,7 +93,7 @@ async function cut(blob: Blob, report: (stage: Stage) => void): Promise<Blob> {
   report("loading");
   const model = await open();
 
-  const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const bitmap = await decodeImage(blob, { imageOrientation: "from-image" });
 
   const small = new OffscreenCanvas(SIZE, SIZE);
   context(small).drawImage(bitmap, 0, 0, SIZE, SIZE);

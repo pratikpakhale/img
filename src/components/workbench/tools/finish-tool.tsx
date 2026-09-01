@@ -2,6 +2,7 @@
 
 import { Stamp } from "lucide-react";
 import { Chip, Detail, Field, Segment, inputStyle } from "@/components/ui/controls";
+import { decodeOffThread } from "@/lib/img/decode-client";
 import { DEFAULT_WATERMARK, type MetadataChoice, type OutputConfig } from "@/lib/img/plan";
 import { ANCHORS, type Anchor, type Watermark } from "@/lib/img/types";
 import { cn } from "@/lib/cn";
@@ -58,7 +59,7 @@ export function FinishTool({
 
   const pickArt = async (file: File | undefined) => {
     if (!file || !mark) return;
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await decodeOffThread(file);
     setMark({
       image: { name: file.name, blob: file, width: bitmap.width, height: bitmap.height },
     });

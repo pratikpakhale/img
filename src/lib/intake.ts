@@ -3,11 +3,16 @@
  * landing-page handoff.
  */
 
-/** What the file picker offers. Whether a file decodes is settled at intake. */
+/**
+ * What the file picker offers. Whether a file decodes is settled at intake.
+ * HEIC and TIFF are here because the app carries decoders for them; they are
+ * still not formats anything comes back out as.
+ */
 export const ACCEPT =
-  "image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,.jpg,.jpeg,.png,.webp,.avif,.gif,.bmp";
+  "image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/heic,image/heif,image/tiff," +
+  ".jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.heic,.heif,.tif,.tiff";
 
-const NAMES = /\.(jpe?g|png|webp|avif|gif|bmp)$/i;
+const NAMES = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif|tiff?)$/i;
 
 /**
  * A file worth trying to decode. The type a browser reports is the better

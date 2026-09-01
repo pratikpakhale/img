@@ -4,7 +4,9 @@ import {
   DEFAULT_OUTPUT,
   DEFAULT_WATERMARK,
   baseNameFor,
+  canHandBack,
   codecFor,
+  codecOf,
   defaultsFor,
   hasWork,
   labelFor,
@@ -49,10 +51,47 @@ describe("codecFor", () => {
   it("falls back to PNG for a format it can read but not write", () => {
     expect(codecFor("keep", "image/gif")).toBe("png");
     expect(codecFor("keep", "image/bmp")).toBe("png");
+    // Nothing ever comes back out as a HEIC or a TIFF: one is patented and the
+    // other is nobody's idea of a finished file.
+    expect(codecFor("keep", "image/heic")).toBe("png");
+    expect(codecFor("keep", "image/heif")).toBe("png");
+    expect(codecFor("keep", "image/tiff")).toBe("png");
+    expect(codecFor("keep", "IMAGE/HEIC")).toBe("png");
+  });
+
+  it("still obeys an explicit choice for a file it could not write back", () => {
+    expect(codecFor("jpg", "image/heic")).toBe("jpg");
+    expect(codecFor("avif", "image/tiff")).toBe("avif");
   });
 
   it("obeys an explicit choice whatever came in", () => {
     expect(codecFor("webp", "image/png")).toBe("webp");
+  });
+});
+
+describe("codecOf", () => {
+  it("names the format a file already is, or nothing at all", () => {
+    expect(codecOf("image/jpeg")).toBe("jpg");
+    expect(codecOf("image/avif")).toBe("avif");
+    expect(codecOf("image/heic")).toBeNull();
+    expect(codecOf("image/tiff")).toBeNull();
+    expect(codecOf("image/gif")).toBeNull();
+  });
+});
+
+describe("canHandBack", () => {
+  it("hands a file back untouched when nothing at all was asked of it", () => {
+    expect(canHandBack(config(), false, "image/jpeg")).toBe(true);
+    expect(canHandBack(config(), true, "image/jpeg")).toBe(false);
+    expect(canHandBack(config({ format: "webp" }), false, "image/jpeg")).toBe(false);
+  });
+
+  it("re-encodes a file it could not write back under its own name", () => {
+    // These are planned as PNGs; handing back HEIC bytes called `.png` would
+    // be writing a mislabelled file.
+    expect(canHandBack(config(), false, "image/heic")).toBe(false);
+    expect(canHandBack(config(), false, "image/tiff")).toBe(false);
+    expect(canHandBack(config(), false, "image/gif")).toBe(false);
   });
 });
 

@@ -5,6 +5,11 @@ tilt, flip, compress, convert between JPG/PNG/WebP/AVIF, watermark, strip
 metadata and remove backgrounds — without a byte of the picture leaving the
 device.
 
+Opens JPEG, PNG, WebP, AVIF, GIF, BMP, **HEIC/HEIF** and **TIFF**. The last two
+are read only: an iPhone photo or a scan comes in and leaves as a JPG, PNG,
+WebP or AVIF, because HEIC encoding is patent-encumbered and a TIFF is nobody's
+idea of a finished file.
+
 ## Why it is built this way
 
 Upload-based image sites ask you to trust a retention policy, and a photo is a
@@ -28,8 +33,9 @@ Every other image site is a directory of endpoints because each one is a
 different server job. With no server there is nothing to route to, so the whole
 app is a single pipeline with three stations:
 
-1. **Bring images in** — they land in one grid, whatever they are. What each
-   file was carrying is shown at intake, not buried in a setting.
+1. **Bring images in** — they land in one grid, whatever they are, including
+   the two formats no browser will draw. What each file was carrying is shown
+   at intake, not buried in a setting.
 2. **Edit them** — select, drag, turn, tilt, flip, crop, cut the background out.
    Crop is one overlay applied to the current selection, not a mode or a route.
 3. **Decide how they come out** — the bar holds three panels: size, format,
@@ -46,6 +52,8 @@ position, not separate tools.
 | Framework | Next.js 16 (App Router, Turbopack), React 19 | MIT |
 | Drawing, resampling, encoding | `OffscreenCanvas` in a worker | — |
 | AVIF encoding | [`@jsquash/avif`](https://www.npmjs.com/package/@jsquash/avif) — the Squoosh libavif build | Apache-2.0 |
+| HEIC/HEIF decoding | [`libheif-js`](https://www.npmjs.com/package/libheif-js) — libheif built with Emscripten | LGPL-3.0 |
+| TIFF decoding | [`utif2`](https://www.npmjs.com/package/utif2) | MIT |
 | Background removal | `onnxruntime-web` running U²-Netp | MIT / Apache-2.0 |
 | Metadata reading | `exifr` | MIT |
 | Worker bridge | `comlink` | Apache-2.0 |
@@ -69,7 +77,17 @@ plan, naming, estimate readout          ↑ src/lib/img/worker.ts via Comlink
   ↓                                   cutout  → U²-Netp through onnxruntime-web
 export → zip (fflate) → download        ↑ src/lib/img/cutout-worker.ts, started
                                           on first use and not before
+                                      decode  → HEIC through libheif, TIFF
+                                                through UTIF
+                                        ↑ src/lib/img/decode-worker.ts, started
+                                          only when such a file turns up
 ```
+
+Every decode goes through `src/lib/img/decode.ts`, which asks the browser first
+and reaches for a decoder of its own only once the browser has refused — so a
+JPEG costs exactly what it always did, and a HEIC costs a megabyte and a half
+fetched from this origin. `keep` resolves both to PNG, the same way it already
+resolves a GIF.
 
 `src/lib/img/pipeline.ts` holds the drawing with no worker coupling, so it can
 be reasoned about — and its geometry exercised — on its own. `worker.ts` only
@@ -112,8 +130,9 @@ npm test         # the pure logic: geometry, grid ops, resize maths, planning, J
 
 Node 24 LTS (see `.nvmrc`).
 
-`npm install` runs `scripts/vendor-assets.mjs`, which copies the AVIF encoder
-and the ONNX runtime out of `node_modules` and downloads the 4.5 MB model. That
+`npm install` runs `scripts/vendor-assets.mjs`, which copies the AVIF encoder,
+the HEIF decoder and the ONNX runtime out of `node_modules` and downloads the
+4.5 MB model. That
 download is the only time this project touches the network for an asset; if it
 fails, the install still succeeds, the rest of the app still works, and
 `npm run vendor` will try again. The vendored files are gitignored — they are
@@ -121,6 +140,8 @@ build output, not source.
 
 The first background removal in a session fetches about 18 MB from this origin
 (the runtime and the model) and then caches. Nothing else in the app needs it.
+The first HEIC opened fetches 1.5 MB the same way, and nothing that never opens
+one ever asks for it.
 
 ## Deploying
 

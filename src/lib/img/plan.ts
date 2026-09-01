@@ -65,13 +65,21 @@ const FROM_MIME: Record<string, Codec> = {
 };
 
 /**
+ * The codec a file already is, or null when it is a format the app can open
+ * but not write — a GIF, a BMP, a HEIC, a TIFF.
+ */
+export function codecOf(sourceType: string): Codec | null {
+  return FROM_MIME[sourceType.toLowerCase()] ?? null;
+}
+
+/**
  * The format an image would be written as. A file the app can open but not
- * write — a GIF, a BMP — becomes a PNG, which is the only lossless choice that
- * can hold whatever it had.
+ * write — a GIF, a BMP, a HEIC off a phone, a TIFF off a scanner — becomes a
+ * PNG, which is the only lossless choice that can hold whatever it had.
  */
 export function codecFor(format: Format, sourceType: string): Codec {
   if (format !== "keep") return format;
-  return FROM_MIME[sourceType.toLowerCase()] ?? "png";
+  return codecOf(sourceType) ?? "png";
 }
 
 export const DEFAULT_WATERMARK: Watermark = {
@@ -250,6 +258,16 @@ export function hasWork(config: OutputConfig, edited: boolean) {
     !isPassthrough(config.resize) ||
     usableWatermark(config.watermark) !== null
   );
+}
+
+/**
+ * Whether the file that came in is also the file that goes out. Asking nothing
+ * of an image is not enough on its own: a HEIC, a TIFF, a GIF or a BMP is
+ * planned as a PNG, and handing back the original bytes under a `.png` name
+ * would be writing a mislabelled file.
+ */
+export function canHandBack(config: OutputConfig, edited: boolean, sourceType: string) {
+  return !hasWork(config, edited) && codecOf(sourceType) !== null;
 }
 
 /** Where a mark sits, as a fraction of the space it is placed in. */

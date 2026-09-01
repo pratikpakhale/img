@@ -3,7 +3,8 @@
  * public/, so it can hold `connect-src 'self'` and make no outbound request
  * once it is running. Run by postinstall; safe to re-run.
  *
- *   public/codecs  the AVIF encoder, which no browser provides
+ *   public/codecs  the AVIF encoder and the HEIF decoder, neither of which
+ *                  any browser provides
  *   public/onnx    the ONNX runtime, for background removal
  *   public/models  U²-Netp, the background removal model itself
  *
@@ -39,11 +40,22 @@ async function sizeOf(path) {
   return total;
 }
 
-/** Only the encoder. Decoding AVIF is something every target browser can do. */
+/**
+ * AVIF only needs the encoder — every target browser decodes one already.
+ * HEIF is the other way round: nothing but Safari decodes one, and nothing
+ * here ever writes one, so libheif is vendored as a decoder and no more.
+ */
 async function vendorCodecs() {
   await copy(
     join(modules, "@jsquash/avif/codec/enc/avif_enc.wasm"),
     join(publicDir, "codecs/avif_enc.wasm"),
+  );
+  // The bundled build: emscripten glue with the binary inside it. libheif's
+  // split build reaches for `fs` on the way past, which no browser bundler can
+  // resolve, and this one is loaded rather than bundled anyway.
+  await copy(
+    join(modules, "libheif-js/libheif-wasm/libheif-bundle.mjs"),
+    join(publicDir, "codecs/libheif.mjs"),
   );
 }
 

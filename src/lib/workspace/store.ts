@@ -435,6 +435,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     abort = null;
     releaseAllThumbnails();
     void import("@/lib/img/cutout").then((module) => module.shutdown());
+    void import("@/lib/img/decode-client").then((module) => module.shutdown());
     set((state) => ({
       sources: [],
       images: [],

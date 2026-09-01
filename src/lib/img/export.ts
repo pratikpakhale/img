@@ -6,7 +6,14 @@
 
 import { engine } from "./engine";
 import { stripMetadata } from "./jpeg";
-import { MIME, codecFor, hasWork, usableWatermark, type OutputConfig, type OutputGroup } from "./plan";
+import {
+  MIME,
+  canHandBack,
+  codecFor,
+  usableWatermark,
+  type OutputConfig,
+  type OutputGroup,
+} from "./plan";
 import type { RenderJob } from "./pipeline";
 import type { Image, Source } from "./types";
 
@@ -75,7 +82,7 @@ export async function renderOne(
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const codec = codecFor(config.format, source.type);
 
-  if (!hasWork(config, isEdited(image))) {
+  if (canHandBack(config, isEdited(image), source.type)) {
     if (config.metadata === "keep") {
       return { blob: source.blob, width: source.width, height: source.height };
     }

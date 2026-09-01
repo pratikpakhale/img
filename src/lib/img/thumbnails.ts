@@ -4,6 +4,8 @@
  * stall, and the card only ever needed a few hundred pixels of it.
  */
 
+import { decodeOffThread } from "./decode-client";
+
 const CONCURRENCY = 3;
 const cache = new Map<string, string>();
 const inflight = new Map<string, Promise<string>>();
@@ -26,7 +28,7 @@ async function gate<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function shrink(blob: Blob, edge: number): Promise<Blob> {
-  const full = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const full = await decodeOffThread(blob, { imageOrientation: "from-image" });
   const scale = Math.min(1, edge / Math.max(full.width, full.height));
   const width = Math.max(1, Math.round(full.width * scale));
   const height = Math.max(1, Math.round(full.height * scale));

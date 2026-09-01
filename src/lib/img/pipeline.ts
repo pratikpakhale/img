@@ -4,11 +4,13 @@
  *
  *   crop → flip → turn → tilt → resize → watermark → encode
  *
- * The crop and the resize are folded into the decode, so the image is resampled
- * once, at full quality, rather than once per step.
+ * The crop and the resize are folded together, so the image is resampled once,
+ * at full quality, rather than once per step — and the file is decoded once,
+ * which for a HEIC is the difference between one second of WebAssembly and two.
  */
 
 import { encodeAvif } from "./avif";
+import { decodeImage } from "./decode";
 import { carryOver, withApp1 } from "./jpeg";
 import {
   boxToPixels,
@@ -61,11 +63,14 @@ function specFor(resize: ResizeSpec, tilt: number): ResizeSpec {
 }
 
 /**
- * Decodes, crops and resamples in one step. The wanted size is given in the
- * image's own axes, so the caller undoes the turn before asking.
+ * Crops and resamples in one step, so the image is resampled once at full
+ * quality rather than once per step. The wanted size is given in the image's
+ * own axes, so the caller undoes the turn before asking.
+ *
+ * The decode is the caller's, and happens once: for a HEIC it is a second of
+ * WebAssembly, which is not a thing to do twice for one export.
  */
-async function prepare(blob: Blob, crop: Box | null, wanted: Size): Promise<ImageBitmap> {
-  const full = await createImageBitmap(blob, { imageOrientation: "from-image" });
+async function prepare(full: ImageBitmap, crop: Box | null, wanted: Size): Promise<ImageBitmap> {
   const box = crop
     ? boxToPixels(crop, { width: full.width, height: full.height })
     : { x: 0, y: 0, width: full.width, height: full.height };
@@ -205,9 +210,8 @@ export function outputSize(
 }
 
 export async function render(job: RenderJob): Promise<Rendered> {
-  const probe = await createImageBitmap(job.blob, { imageOrientation: "from-image" });
-  const source: Size = { width: probe.width, height: probe.height };
-  probe.close();
+  const full = await decodeImage(job.blob, { imageOrientation: "from-image" });
+  const source: Size = { width: full.width, height: full.height };
 
   const kept = job.crop ? boxToPixels(job.crop, source) : source;
   const edited = editedSize(source, job.crop, job.turn, job.tilt);
@@ -227,7 +231,7 @@ export async function render(job: RenderJob): Promise<Rendered> {
         height: Math.max(1, Math.round(kept.height * scaleY)),
       };
 
-  const bitmap = await prepare(job.blob, job.crop, wanted);
+  const bitmap = await prepare(full, job.crop, wanted);
 
   const canvas = new OffscreenCanvas(target.width, target.height);
   const ctx = context(canvas);
@@ -250,7 +254,7 @@ export async function render(job: RenderJob): Promise<Rendered> {
   if (job.watermark) {
     const art =
       job.watermark.kind === "image" && job.watermark.image
-        ? await createImageBitmap(job.watermark.image.blob)
+        ? await decodeImage(job.watermark.image.blob)
         : null;
     drawWatermark(ctx, target, job.watermark, art);
     art?.close();

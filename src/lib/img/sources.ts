@@ -4,6 +4,7 @@
  * saying so at intake is kinder than saying it at export.
  */
 
+import { decodeOffThread } from "./decode-client";
 import { readMetadata } from "./exif";
 import type { Source } from "./types";
 
@@ -20,12 +21,7 @@ function nextId() {
  * is never turned twice.
  */
 export async function openSource(file: File): Promise<Source> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    throw new Error("This browser cannot decode that image");
-  }
+  const bitmap = await decodeOffThread(file, { imageOrientation: "from-image" });
 
   const width = bitmap.width;
   const height = bitmap.height;
@@ -52,6 +48,10 @@ const BY_EXTENSION: Record<string, string> = {
   avif: "image/avif",
   gif: "image/gif",
   bmp: "image/bmp",
+  heic: "image/heic",
+  heif: "image/heif",
+  tif: "image/tiff",
+  tiff: "image/tiff",
 };
 
 function guessType(name: string) {

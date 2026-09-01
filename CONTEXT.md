@@ -47,7 +47,11 @@ _Avoid_: generation, version
 ### Getting images in and out
 
 **Intake**:
-Deciding whether a file is something the app can take, and turning it into a source. Decoding is the test: a file the browser will not draw is a file this app cannot work with.
+Deciding whether a file is something the app can take, and turning it into a source. Decoding is the test: a file nothing here will draw is a file this app cannot work with.
+
+**Decoder**:
+Code the app carries for a format the browser will not draw — libheif for HEIC and HEIF, UTIF for TIFF. Reached for only after the browser has been asked and refused, and loaded only when such a file turns up. A decoder is not an encoder: what it reads can never be written back out.
+_Avoid_: codec (that is a format an image is written as), converter
 
 **Handoff**:
 Files chosen on the landing page, waiting in memory for the workbench to claim. Never serialized, never persisted.
@@ -69,7 +73,7 @@ The list of output groups a workspace and its config will produce. The single an
 One planned file: which image it is, which codec it will be written with, and what it will be called. Names that would collide inside a zip are numbered apart here.
 
 **Codec**:
-A format an image can actually be written as — JPG, PNG, WebP or AVIF. Distinct from the **format** the user picked, which may be `keep`: that resolves to a different codec per source.
+A format an image can actually be written as — JPG, PNG, WebP or AVIF. Distinct from the **format** the user picked, which may be `keep`: that resolves to a different codec per source, and to PNG for every source the app can read but not write — a GIF, a BMP, a HEIC, a TIFF.
 
 **Finish**:
 What is applied to a completed image — the watermark, and whether its metadata travels with it. Applied in the same pass that writes the file.
@@ -103,7 +107,8 @@ A small copy of a source's pixels, cached by what it is showing rather than by w
 - A **Workspace** plus an **Output config** produces exactly one **Plan**
 - A **Plan** is a list of **Output groups**; each becomes one file, and more than one becomes a zip
 - A **Mode** of `exporting` runs a **Plan**; a **Mode** of `cropping` targets the current selection
-- A **Format** of `keep` resolves to a different **Codec** per **Source**
+- A **Format** of `keep` resolves to a different **Codec** per **Source**, and to PNG for a **Source** no **Codec** matches
+- A **Source** whose file the browser will not draw was read by a **Decoder**; nothing about it downstream knows or cares
 - **Finish** applies to every output; a watermark on a JPG and on a PNG is the same watermark
 
 ## Example dialogue
@@ -111,6 +116,10 @@ A small copy of a source's pixels, cached by what it is showing rather than by w
 > **Dev:** "If I crop an image and then turn it, does the crop move?"
 >
 > **Domain expert:** "No. The **Crop** is in **source space**, so turning changes where you see it, not what it kept. That is also why the **Tilt** is separate — it goes on after the crop, so it can never drag the crop off the picture."
+>
+> **Dev:** "What comes out if I bring in a photo off my phone and leave the format alone?"
+>
+> **Domain expert:** "A PNG. The **Format** is `keep`, but there is no HEIC **Codec** to keep it as — the app has a **Decoder** for HEIC, not an encoder, and it never will: encoding that format is patented. PNG is the only lossless thing it can be, so PNG is what the **Plan** says and what the file is called."
 >
 > **Dev:** "And if someone removes a background then exports as JPG?"
 >
